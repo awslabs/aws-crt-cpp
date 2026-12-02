@@ -22,6 +22,7 @@ namespace Aws
         namespace Io
         {
             class ClientBootstrap;
+            class RetryStrategy;
         }
 
         namespace Http
@@ -216,6 +217,14 @@ namespace Aws
                  * (Optional) Http proxy configuration for the http request that fetches credentials.
                  */
                 Optional<Http::ProxyEnvVarOptions> ProxyEnvVarOptions;
+
+                /**
+                 * (Optional) Retry strategy passed to the STS and STS web identity providers the profile provider
+                 * creates.
+                 *
+                 * Note: If null, each of those providers uses its own default.
+                 */
+                std::shared_ptr<Io::RetryStrategy> RetryStrategy;
             };
 
             /**
@@ -504,6 +513,14 @@ namespace Aws
                  * (Optional) Http proxy configuration for the http request that fetches credentials.
                  */
                 Optional<Http::ProxyEnvVarOptions> ProxyEnvVarOptions;
+
+                /**
+                 * (Optional) Retry strategy for the AssumeRoleWithWebIdentity request.
+                 *
+                 * Note: If null, a standard retry strategy is used. IDPCommunicationError and InvalidIdentityToken
+                 * responses are reported to the strategy as retryable.
+                 */
+                std::shared_ptr<Io::RetryStrategy> RetryStrategy;
             };
 
             /**
