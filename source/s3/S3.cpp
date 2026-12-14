@@ -72,6 +72,12 @@ namespace Aws
                 return S3RetryStrategy(aws_retry_strategy_new_no_retry(ApiAllocator(), &options));
             }
 
+            S3RetryStrategy S3RetryStrategy::FromRetryStrategy(const Io::RetryStrategy &strategy) noexcept
+            {
+                aws_retry_strategy_acquire(strategy.GetUnderlyingHandle());
+                return S3RetryStrategy(strategy.GetUnderlyingHandle());
+            }
+
             // Holds all CRT C-struct storage for S3ClientConfig by value, so the
             // whole set is one heap allocation (the Impl) instead of one per
             // struct. Value-initialized ({}) so every C struct starts zeroed,
