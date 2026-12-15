@@ -196,6 +196,18 @@ namespace Aws
                     options.l4_proxy_config = connectionOptions.L4ProxyOptions->get();
                 }
 
+                aws_http_connection_monitoring_options monitoringOptions;
+                AWS_ZERO_STRUCT(monitoringOptions);
+                if (connectionOptions.MinThroughputBytesPerSecond > 0)
+                {
+                    monitoringOptions.minimum_throughput_bytes_per_second =
+                        connectionOptions.MinThroughputBytesPerSecond;
+                    monitoringOptions.allowable_throughput_failure_interval_seconds =
+                        connectionOptions.AllowableThroughputFailureIntervalSeconds;
+                    options.monitoring_options = &monitoringOptions;
+                }
+                options.response_first_byte_timeout_ms = connectionOptions.ResponseFirstByteTimeoutMs;
+
                 if (aws_http_client_connect(&options))
                 {
                     Delete(callbackData, allocator);
@@ -471,7 +483,8 @@ namespace Aws
             HttpClientConnectionOptions::HttpClientConnectionOptions()
                 : Bootstrap(nullptr), InitialWindowSize(SIZE_MAX), OnConnectionSetupCallback(),
                   OnConnectionShutdownCallback(), HostName(), Port(0), SocketOptions(), TlsOptions(), ProxyOptions(),
-                  ManualWindowManagement(false)
+                  ManualWindowManagement(false), MinThroughputBytesPerSecond(0),
+                  AllowableThroughputFailureIntervalSeconds(0), ResponseFirstByteTimeoutMs(0)
             {
             }
         } // namespace Http

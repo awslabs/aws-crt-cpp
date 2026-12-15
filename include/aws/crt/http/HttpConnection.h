@@ -521,6 +521,25 @@ namespace Aws
                  * byte read from the OnIncomingBody callback.
                  */
                 bool ManualWindowManagement;
+
+                /**
+                 * Minimum throughput of the connection while a request is in flight. If it stays below this for
+                 * longer than AllowableThroughputFailureIntervalSeconds, the connection is shut down.
+                 * Zero (the default) disables monitoring.
+                 */
+                uint64_t MinThroughputBytesPerSecond;
+
+                /**
+                 * How long the throughput may stay below MinThroughputBytesPerSecond before the connection is shut
+                 * down.
+                 */
+                uint32_t AllowableThroughputFailureIntervalSeconds;
+
+                /**
+                 * After a request is fully sent, fail it if the server has not started responding within this many
+                 * milliseconds. Zero (the default) disables the timeout. HTTP/1.1 only.
+                 */
+                uint64_t ResponseFirstByteTimeoutMs;
             };
 
             enum class HttpVersion
