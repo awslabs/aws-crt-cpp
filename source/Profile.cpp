@@ -126,6 +126,11 @@ namespace Aws
 
         Optional<Profile> ProfileCollection::GetProfile(ByteCursor name) const noexcept
         {
+            if (!m_collection)
+            {
+                return {};
+            }
+
             aws_string *profileName = aws_string_new_from_cursor(m_allocator, &name);
             if (!profileName)
             {

@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0.
  */
 
+#include <aws/common/environment.h>
+#include <aws/common/string.h>
 #include <aws/crt/Api.h>
 #include <aws/crt/Profile.h>
 #include <aws/testing/aws_test_harness.h>
@@ -47,6 +49,44 @@ namespace
         std::string m_credentialsPath;
         bool m_valid;
     };
+
+    class EnvironmentGuard
+    {
+      public:
+        EnvironmentGuard(Allocator *allocator, const char *name)
+            : m_name(aws_string_new_from_c_str(allocator, name)), m_original(nullptr)
+        {
+            aws_get_environment_value(allocator, m_name, &m_original);
+        }
+
+        ~EnvironmentGuard()
+        {
+            if (m_original)
+            {
+                aws_set_environment_value(m_name, m_original);
+            }
+            else
+            {
+                aws_unset_environment_value(m_name);
+            }
+            aws_string_destroy(m_original);
+            aws_string_destroy(m_name);
+        }
+
+        int Set(Allocator *allocator, const char *value)
+        {
+            aws_string *environmentValue = aws_string_new_from_c_str(allocator, value);
+            int result = aws_set_environment_value(m_name, environmentValue);
+            aws_string_destroy(environmentValue);
+            return result;
+        }
+
+        int Unset() { return aws_unset_environment_value(m_name); }
+
+      private:
+        aws_string *m_name;
+        aws_string *m_original;
+    };
 } // namespace
 
 static int s_ProfileCollectionReadsProperties(struct aws_allocator *allocator, void *)
@@ -73,6 +113,38 @@ static int s_ProfileCollectionReadsProperties(struct aws_allocator *allocator, v
 }
 
 AWS_TEST_CASE(ProfileCollectionReadsProperties, s_ProfileCollectionReadsProperties)
+
+static int s_ProfileCollectionInvalidGetProfile(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    ProfileCollection profiles(nullptr, allocator);
+
+    ASSERT_TRUE(!profiles);
+    ASSERT_TRUE(!profiles.GetProfile(ByteCursorFromCString("default")));
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionInvalidGetProfile, s_ProfileCollectionInvalidGetProfile)
+
+static int s_ProfileCollectionResolvesProfileName(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    EnvironmentGuard profileEnvironment(allocator, "AWS_PROFILE");
+
+    ASSERT_SUCCESS(profileEnvironment.Set(allocator, "environment-profile"));
+    ASSERT_TRUE(ProfileCollection::ResolveProfileName({}, allocator) == "environment-profile");
+    ASSERT_TRUE(
+        ProfileCollection::ResolveProfileName(ByteCursorFromCString("explicit-profile"), allocator) ==
+        "explicit-profile");
+
+    ASSERT_SUCCESS(profileEnvironment.Unset());
+    ASSERT_TRUE(ProfileCollection::ResolveProfileName({}, allocator) == "default");
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionResolvesProfileName, s_ProfileCollectionResolvesProfileName)
 
 static int s_ProfileCollectionMergesFiles(struct aws_allocator *allocator, void *)
 {

@@ -149,6 +149,8 @@ add_test_case(TestProviderEnvironmentGet)
 add_test_case(TestProviderProfileGet)
 add_test_case(TestProviderProfileCollectionGet)
 add_test_case(ProfileCollectionReadsProperties)
+add_test_case(ProfileCollectionInvalidGetProfile)
+add_test_case(ProfileCollectionResolvesProfileName)
 add_test_case(ProfileCollectionMergesFiles)
 add_test_case(TestProviderImdsGet)
 
