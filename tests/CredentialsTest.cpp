@@ -7,6 +7,7 @@
 #include <aws/common/environment.h>
 #include <aws/crt/Api.h>
 #include <aws/crt/DateTime.h>
+#include <aws/crt/Profile.h>
 #include <aws/crt/auth/Credentials.h>
 #include <aws/testing/aws_test_harness.h>
 
@@ -269,6 +270,39 @@ static int s_TestProviderProfileGet(struct aws_allocator *allocator, void *ctx)
 }
 
 AWS_TEST_CASE(TestProviderProfileGet, s_TestProviderProfileGet)
+
+static int s_TestProviderProfileCollectionGet(struct aws_allocator *allocator, void *ctx)
+{
+    (void)ctx;
+    ApiHandle apiHandle(allocator);
+    const char *contents = "[test-profile]\n"
+                           "aws_access_key_id = access-key\n"
+                           "aws_secret_access_key = secret-key\n";
+
+    auto profiles =
+        ProfileCollection::CreateFromBuffer(ByteCursorFromCString(contents), ProfileSourceType::Credentials, allocator);
+    ASSERT_TRUE(profiles);
+
+    CredentialsProviderProfileConfig config;
+    config.ProfileNameOverride = ByteCursorFromCString("test-profile");
+    config.ProfileCollection = profiles;
+    auto provider = CredentialsProvider::CreateCredentialsProviderProfile(config, allocator);
+    ASSERT_TRUE(provider);
+
+    profiles.reset();
+    GetCredentialsWaiter waiter(provider);
+    auto credentials = waiter.GetCredentials();
+    ASSERT_TRUE(credentials);
+
+    auto accessKey = credentials->GetAccessKeyId();
+    auto secretKey = credentials->GetSecretAccessKey();
+    ASSERT_TRUE(aws_byte_cursor_eq_c_str(&accessKey, "access-key"));
+    ASSERT_TRUE(aws_byte_cursor_eq_c_str(&secretKey, "secret-key"));
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(TestProviderProfileCollectionGet, s_TestProviderProfileCollectionGet)
 
 static int s_TestProviderImdsGet(struct aws_allocator *allocator, void *ctx)
 {
