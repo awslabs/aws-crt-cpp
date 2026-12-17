@@ -20,9 +20,8 @@ namespace
     class TestProfileFiles
     {
       public:
-        TestProfileFiles(const char *configContents, const char *credentialsContents)
-            : m_configPath("aws_crt_cpp_profile_config_test"),
-              m_credentialsPath("aws_crt_cpp_profile_credentials_test"),
+        TestProfileFiles(const char *name, const char *configContents, const char *credentialsContents)
+            : m_configPath(std::string(name) + "_config"), m_credentialsPath(std::string(name) + "_credentials"),
               m_valid(Write(m_configPath, configContents) && Write(m_credentialsPath, credentialsContents))
         {
         }
@@ -150,6 +149,7 @@ static int s_ProfileCollectionReadsSingleFile(struct aws_allocator *allocator, v
 {
     ApiHandle apiHandle(allocator);
     TestProfileFiles files(
+        "aws_crt_cpp_profile_single_file",
         "[default]\n"
         "region = us-west-2\n"
         "aws_access_key_id = config-key\n",
@@ -224,6 +224,7 @@ static int s_ProfileCollectionMergesFiles(struct aws_allocator *allocator, void 
 {
     ApiHandle apiHandle(allocator);
     TestProfileFiles files(
+        "aws_crt_cpp_profile_merge",
         "[default]\n"
         "region = us-west-2\n"
         "aws_access_key_id = config-key\n",
