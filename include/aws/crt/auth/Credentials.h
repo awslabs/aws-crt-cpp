@@ -19,6 +19,8 @@ namespace Aws
 {
     namespace Crt
     {
+        class ProfileCollection;
+
         namespace Io
         {
             class ClientBootstrap;
@@ -194,6 +196,11 @@ namespace Aws
                  * credential sourcing
                  */
                 ByteCursor CredentialsFileNameOverride;
+
+                /**
+                 * Parsed profiles to use instead of reading the config and credentials files.
+                 */
+                std::shared_ptr<Aws::Crt::ProfileCollection> ProfileCollection;
 
                 /**
                  * Connection bootstrap to use for any network connections made while sourcing credentials.
