@@ -146,6 +146,80 @@ static int s_ProfileCollectionResolvesProfileName(struct aws_allocator *allocato
 
 AWS_TEST_CASE(ProfileCollectionResolvesProfileName, s_ProfileCollectionResolvesProfileName)
 
+static int s_ProfileCollectionReadsSingleFile(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    TestProfileFiles files(
+        "[default]\n"
+        "region = us-west-2\n"
+        "aws_access_key_id = config-key\n",
+        "[default]\n"
+        "aws_access_key_id = credentials-key\n"
+        "aws_secret_access_key = secret-key\n");
+    ASSERT_TRUE(files.IsValid());
+
+    auto profiles = ProfileCollection::CreateFromFile(
+        ByteCursorFromCString(files.ConfigPath().c_str()), ProfileSourceType::Config, allocator);
+    ASSERT_TRUE(profiles);
+
+    auto profile = profiles->GetProfile(ByteCursorFromCString("default"));
+    ASSERT_TRUE(profile);
+    auto accessKey = profile->GetProperty(ByteCursorFromCString("aws_access_key_id"));
+    ASSERT_TRUE(accessKey);
+    ASSERT_TRUE(*accessKey == "config-key");
+    ASSERT_TRUE(!profile->HasProperty(ByteCursorFromCString("aws_secret_access_key")));
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionReadsSingleFile, s_ProfileCollectionReadsSingleFile)
+
+static int s_ProfileCollectionReadsNamedSections(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    const char *contents = "[profile development]\n"
+                           "region = us-west-2\n"
+                           "sso_session = company\n"
+                           "services = local\n"
+                           "\n"
+                           "[sso-session company]\n"
+                           "sso_region = us-east-1\n"
+                           "\n"
+                           "[services local]\n"
+                           "s3 =\n"
+                           "  endpoint_url = http://localhost:9000\n";
+
+    auto profiles =
+        ProfileCollection::CreateFromBuffer(ByteCursorFromCString(contents), ProfileSourceType::Config, allocator);
+    ASSERT_TRUE(profiles);
+
+    auto profile = profiles->GetSection(ProfileSectionType::Profile, ByteCursorFromCString("development"));
+    ASSERT_TRUE(profile);
+    auto region = profile->GetProperty(ByteCursorFromCString("region"));
+    ASSERT_TRUE(region);
+    ASSERT_TRUE(*region == "us-west-2");
+
+    auto ssoSession = profiles->GetSection(ProfileSectionType::SsoSession, ByteCursorFromCString("company"));
+    ASSERT_TRUE(ssoSession);
+    auto ssoRegion = ssoSession->GetProperty(ByteCursorFromCString("sso_region"));
+    ASSERT_TRUE(ssoRegion);
+    ASSERT_TRUE(*ssoRegion == "us-east-1");
+
+    auto services = profiles->GetSection(ProfileSectionType::Services, ByteCursorFromCString("local"));
+    ASSERT_TRUE(services);
+    ASSERT_TRUE(!services->GetSubProperty(ByteCursorFromCString("missing"), ByteCursorFromCString("endpoint_url")));
+    ASSERT_TRUE(!services->GetSubProperty(ByteCursorFromCString("s3"), ByteCursorFromCString("missing")));
+
+    profiles.reset();
+    auto endpoint = services->GetSubProperty(ByteCursorFromCString("s3"), ByteCursorFromCString("endpoint_url"));
+    ASSERT_TRUE(endpoint);
+    ASSERT_TRUE(*endpoint == "http://localhost:9000");
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionReadsNamedSections, s_ProfileCollectionReadsNamedSections)
+
 static int s_ProfileCollectionMergesFiles(struct aws_allocator *allocator, void *)
 {
     ApiHandle apiHandle(allocator);

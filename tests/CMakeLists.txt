@@ -151,6 +151,8 @@ add_test_case(TestProviderProfileCollectionGet)
 add_test_case(ProfileCollectionReadsProperties)
 add_test_case(ProfileCollectionInvalidGetProfile)
 add_test_case(ProfileCollectionResolvesProfileName)
+add_test_case(ProfileCollectionReadsSingleFile)
+add_test_case(ProfileCollectionReadsNamedSections)
 add_test_case(ProfileCollectionMergesFiles)
 add_test_case(TestProviderImdsGet)
 

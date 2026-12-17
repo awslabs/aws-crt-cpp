@@ -23,6 +23,13 @@ namespace Aws
             Credentials,
         };
 
+        enum class ProfileSectionType
+        {
+            Profile,
+            SsoSession,
+            Services,
+        };
+
         struct AWS_CRT_CPP_API ProfileCollectionConfig
         {
             ProfileCollectionConfig() noexcept;
@@ -36,6 +43,7 @@ namespace Aws
           public:
             bool HasProperty(ByteCursor name) const noexcept;
             Optional<String> GetProperty(ByteCursor name) const noexcept;
+            Optional<String> GetSubProperty(ByteCursor propertyName, ByteCursor subPropertyName) const noexcept;
             explicit operator bool() const noexcept { return m_profile != nullptr; }
 
           private:
@@ -54,6 +62,11 @@ namespace Aws
         class AWS_CRT_CPP_API ProfileCollection final
         {
           public:
+            static std::shared_ptr<ProfileCollection> CreateFromFile(
+                ByteCursor filePath,
+                ProfileSourceType source,
+                Allocator *allocator = ApiAllocator()) noexcept;
+
             static std::shared_ptr<ProfileCollection> CreateFromFiles(
                 const ProfileCollectionConfig &config = ProfileCollectionConfig(),
                 Allocator *allocator = ApiAllocator()) noexcept;
@@ -64,6 +77,7 @@ namespace Aws
                 Allocator *allocator = ApiAllocator()) noexcept;
 
             Optional<Profile> GetProfile(ByteCursor name) const noexcept;
+            Optional<Profile> GetSection(ProfileSectionType type, ByteCursor name) const noexcept;
 
             static String ResolveProfileName(
                 ByteCursor overrideName = ByteCursor{0, nullptr},
