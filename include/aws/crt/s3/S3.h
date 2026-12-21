@@ -10,6 +10,7 @@
 #include <aws/crt/auth/Sigv4Signing.h>
 #include <aws/crt/http/HttpConnection.h>
 #include <aws/crt/http/HttpRequestResponse.h>
+#include <aws/crt/io/RetryStrategy.h>
 #include <aws/crt/io/TlsOptions.h>
 #include <aws/crt/io/Uri.h>
 #include <aws/crt/s3/S3BufferTicket.h>
@@ -199,6 +200,13 @@ namespace Aws
                  * @return a binding owning the new strategy, or an empty binding on failure.
                  */
                 static S3RetryStrategy CreateNoRetry() noexcept;
+
+                /**
+                 * Build a binding that shares a generic retry strategy.
+                 *
+                 * @return a binding holding its own reference to the strategy.
+                 */
+                static S3RetryStrategy FromRetryStrategy(const Io::RetryStrategy &strategy) noexcept;
 
                 /**
                  * @return true if this binding owns a valid strategy handle.

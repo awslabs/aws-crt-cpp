@@ -7,6 +7,7 @@
 
 #include <aws/crt/http/HttpConnection.h>
 #include <aws/crt/http/HttpProxyStrategy.h>
+#include <aws/crt/io/RetryStrategy.h>
 
 #include <aws/auth/credentials.h>
 #include <aws/common/string.h>
@@ -175,7 +176,11 @@ namespace Aws
                 callbackArgs->m_provider = std::static_pointer_cast<const CredentialsProvider>(shared_from_this());
                 callbackArgs->m_onCredentialsResolved = onCredentialsResolved;
 
-                aws_credentials_provider_get_credentials(m_provider, s_onCredentialsResolved, callbackArgs);
+                if (aws_credentials_provider_get_credentials(m_provider, s_onCredentialsResolved, callbackArgs))
+                {
+                    Aws::Crt::Delete(callbackArgs, m_allocator);
+                    return false;
+                }
 
                 return true;
             }
@@ -254,6 +259,11 @@ namespace Aws
                     proxy_config.InitializeRawProxyOptions(proxy_options);
 
                     raw_config.proxy_ev_settings = &proxy_options;
+                }
+
+                if (config.RetryStrategy)
+                {
+                    raw_config.retry_strategy = config.RetryStrategy->GetUnderlyingHandle();
                 }
 
                 return s_CreateWrappedProvider(aws_credentials_provider_new_profile(allocator, &raw_config), allocator);
@@ -537,6 +547,11 @@ namespace Aws
                     proxy_config.InitializeRawProxyOptions(proxy_options);
 
                     raw_config.proxy_ev_settings = &proxy_options;
+                }
+
+                if (config.RetryStrategy)
+                {
+                    raw_config.retry_strategy = config.RetryStrategy->GetUnderlyingHandle();
                 }
 
                 return s_CreateWrappedProvider(
