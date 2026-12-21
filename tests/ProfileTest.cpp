@@ -113,19 +113,6 @@ static int s_ProfileCollectionReadsProperties(struct aws_allocator *allocator, v
 
 AWS_TEST_CASE(ProfileCollectionReadsProperties, s_ProfileCollectionReadsProperties)
 
-static int s_ProfileCollectionInvalidGetProfile(struct aws_allocator *allocator, void *)
-{
-    ApiHandle apiHandle(allocator);
-    ProfileCollection profiles(nullptr, allocator);
-
-    ASSERT_TRUE(!profiles);
-    ASSERT_TRUE(!profiles.GetProfile(ByteCursorFromCString("default")));
-
-    return AWS_OP_SUCCESS;
-}
-
-AWS_TEST_CASE(ProfileCollectionInvalidGetProfile, s_ProfileCollectionInvalidGetProfile)
-
 static int s_ProfileCollectionResolvesProfileName(struct aws_allocator *allocator, void *)
 {
     ApiHandle apiHandle(allocator);

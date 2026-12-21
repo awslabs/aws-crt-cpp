@@ -198,11 +198,6 @@ namespace Aws
                 ByteCursor CredentialsFileNameOverride;
 
                 /**
-                 * Parsed profiles to use instead of reading the config and credentials files.
-                 */
-                std::shared_ptr<Aws::Crt::ProfileCollection> ProfileCollection;
-
-                /**
                  * Connection bootstrap to use for any network connections made while sourcing credentials.
                  * (for example, a profile that uses assume-role will need to query STS).
                  */
@@ -232,6 +227,15 @@ namespace Aws
                  * Note: If null, each of those providers uses its own default.
                  */
                 std::shared_ptr<Io::RetryStrategy> RetryStrategy;
+
+                /**
+                 * (Optional) Already parsed profiles to resolve credentials from, instead of reading the files.
+                 *
+                 * This must be a merged collection of the config and credentials files, such as one from
+                 * ProfileCollection::CreateFromFiles. When set, ConfigFileNameOverride and CredentialsFileNameOverride
+                 * are ignored.
+                 */
+                std::shared_ptr<Aws::Crt::ProfileCollection> ProfileCollection;
             };
 
             /**

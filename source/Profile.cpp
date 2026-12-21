@@ -66,49 +66,77 @@ namespace Aws
         {
         }
 
-        Profile::Profile(
-            const std::shared_ptr<aws_profile_collection> &collection,
-            const aws_profile *profile,
-            Allocator *allocator) noexcept
-            : m_collection(collection), m_profile(profile), m_allocator(allocator)
+        Profile::Profile(aws_profile_collection *collection, const aws_profile *profile) noexcept
+            : m_collection(aws_profile_collection_acquire(collection)), m_profile(profile)
         {
+        }
+
+        Profile::Profile(const Profile &other) noexcept
+            : m_collection(aws_profile_collection_acquire(other.m_collection)), m_profile(other.m_profile)
+        {
+        }
+
+        Profile::Profile(Profile &&other) noexcept : m_collection(other.m_collection), m_profile(other.m_profile)
+        {
+            other.m_collection = nullptr;
+            other.m_profile = nullptr;
+        }
+
+        Profile &Profile::operator=(const Profile &other) noexcept
+        {
+            if (this != &other)
+            {
+                aws_profile_collection_acquire(other.m_collection);
+                aws_profile_collection_release(m_collection);
+                m_collection = other.m_collection;
+                m_profile = other.m_profile;
+            }
+            return *this;
+        }
+
+        Profile &Profile::operator=(Profile &&other) noexcept
+        {
+            if (this != &other)
+            {
+                aws_profile_collection_release(m_collection);
+                m_collection = other.m_collection;
+                m_profile = other.m_profile;
+                other.m_collection = nullptr;
+                other.m_profile = nullptr;
+            }
+            return *this;
+        }
+
+        Profile::~Profile() noexcept
+        {
+            aws_profile_collection_release(m_collection);
         }
 
         bool Profile::HasProperty(ByteCursor name) const noexcept
         {
-            return m_profile && FindProperty(m_profile, name, m_allocator);
+            return FindProperty(m_profile, name, ApiAllocator()) != nullptr;
         }
 
         Optional<String> Profile::GetProperty(ByteCursor name) const noexcept
         {
-            if (!m_profile)
-            {
-                return {};
-            }
-
-            const aws_profile_property *property = FindProperty(m_profile, name, m_allocator);
+            const aws_profile_property *property = FindProperty(m_profile, name, ApiAllocator());
             if (!property)
             {
                 return {};
             }
 
-            return CopyString(aws_profile_property_get_value(property), m_allocator);
+            return CopyString(aws_profile_property_get_value(property), ApiAllocator());
         }
 
         Optional<String> Profile::GetSubProperty(ByteCursor propertyName, ByteCursor subPropertyName) const noexcept
         {
-            if (!m_profile)
-            {
-                return {};
-            }
-
-            const aws_profile_property *property = FindProperty(m_profile, propertyName, m_allocator);
+            const aws_profile_property *property = FindProperty(m_profile, propertyName, ApiAllocator());
             if (!property)
             {
                 return {};
             }
 
-            aws_string *name = aws_string_new_from_cursor(m_allocator, &subPropertyName);
+            aws_string *name = aws_string_new_from_cursor(ApiAllocator(), &subPropertyName);
             if (!name)
             {
                 return {};
@@ -121,11 +149,11 @@ namespace Aws
                 return {};
             }
 
-            return CopyString(value, m_allocator);
+            return CopyString(value, ApiAllocator());
         }
 
-        ProfileCollection::ProfileCollection(aws_profile_collection *collection, Allocator *allocator) noexcept
-            : m_collection(collection, aws_profile_collection_release), m_allocator(allocator)
+        ProfileCollection::ProfileCollection(aws_profile_collection *collection) noexcept
+            : m_collection(collection, aws_profile_collection_release)
         {
         }
 
@@ -143,7 +171,7 @@ namespace Aws
             aws_profile_collection *collection =
                 aws_profile_collection_new_from_file(allocator, path, ToProfileSourceType(source));
             aws_string_destroy(path);
-            return collection ? MakeShared<ProfileCollection>(allocator, collection, allocator) : nullptr;
+            return collection ? MakeShared<ProfileCollection>(allocator, collection) : nullptr;
         }
 
         std::shared_ptr<ProfileCollection> ProfileCollection::CreateFromFiles(
@@ -170,7 +198,7 @@ namespace Aws
             aws_string_destroy(configPath);
             aws_string_destroy(credentialsPath);
 
-            return merged ? MakeShared<ProfileCollection>(allocator, merged, allocator) : nullptr;
+            return merged ? MakeShared<ProfileCollection>(allocator, merged) : nullptr;
         }
 
         std::shared_ptr<ProfileCollection> ProfileCollection::CreateFromBuffer(
@@ -181,7 +209,7 @@ namespace Aws
             aws_byte_buf buffer = aws_byte_buf_from_array(contents.ptr, contents.len);
             aws_profile_collection *collection =
                 aws_profile_collection_new_from_buffer(allocator, &buffer, ToProfileSourceType(source));
-            return collection ? MakeShared<ProfileCollection>(allocator, collection, allocator) : nullptr;
+            return collection ? MakeShared<ProfileCollection>(allocator, collection) : nullptr;
         }
 
         Optional<Profile> ProfileCollection::GetProfile(ByteCursor name) const noexcept
@@ -191,12 +219,7 @@ namespace Aws
 
         Optional<Profile> ProfileCollection::GetSection(ProfileSectionType type, ByteCursor name) const noexcept
         {
-            if (!m_collection)
-            {
-                return {};
-            }
-
-            aws_string *sectionName = aws_string_new_from_cursor(m_allocator, &name);
+            aws_string *sectionName = aws_string_new_from_cursor(ApiAllocator(), &name);
             if (!sectionName)
             {
                 return {};
@@ -210,7 +233,7 @@ namespace Aws
                 return {};
             }
 
-            return Profile(m_collection, section, m_allocator);
+            return Profile(m_collection.get(), section);
         }
 
         String ProfileCollection::ResolveProfileName(ByteCursor overrideName, Allocator *allocator) noexcept

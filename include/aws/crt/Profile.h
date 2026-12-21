@@ -17,12 +17,18 @@ namespace Aws
 {
     namespace Crt
     {
+        /**
+         * Which file format a profile source uses.
+         */
         enum class ProfileSourceType
         {
             Config,
             Credentials,
         };
 
+        /**
+         * Section kinds in a config file: [profile name], [sso-session name] and [services name].
+         */
         enum class ProfileSectionType
         {
             Profile,
@@ -30,70 +36,127 @@ namespace Aws
             Services,
         };
 
+        /**
+         * File locations for ProfileCollection::CreateFromFiles.
+         */
         struct AWS_CRT_CPP_API ProfileCollectionConfig
         {
             ProfileCollectionConfig() noexcept;
 
+            /**
+             * (Optional) Config file path. If empty, uses AWS_CONFIG_FILE or ~/.aws/config.
+             */
             ByteCursor ConfigFileNameOverride;
+
+            /**
+             * (Optional) Credentials file path. If empty, uses AWS_SHARED_CREDENTIALS_FILE or ~/.aws/credentials.
+             */
             ByteCursor CredentialsFileNameOverride;
         };
 
+        /**
+         * One section of a ProfileCollection. Keeps its collection alive, so it is safe to use after the
+         * ProfileCollection that returned it is gone.
+         */
         class AWS_CRT_CPP_API Profile final
         {
           public:
+            Profile(const Profile &other) noexcept;
+            Profile(Profile &&other) noexcept;
+            Profile &operator=(const Profile &other) noexcept;
+            Profile &operator=(Profile &&other) noexcept;
+            ~Profile() noexcept;
+
+            /**
+             * @return true if the section has a property with this name.
+             */
             bool HasProperty(ByteCursor name) const noexcept;
+
+            /**
+             * @return the property value, or an empty Optional if the property is not set.
+             */
             Optional<String> GetProperty(ByteCursor name) const noexcept;
+
+            /**
+             * @return the value of a nested property (such as max_concurrent_requests under s3), or an empty
+             * Optional if either name is not set.
+             */
             Optional<String> GetSubProperty(ByteCursor propertyName, ByteCursor subPropertyName) const noexcept;
-            explicit operator bool() const noexcept { return m_profile != nullptr; }
 
           private:
             friend class ProfileCollection;
 
-            Profile(
-                const std::shared_ptr<aws_profile_collection> &collection,
-                const aws_profile *profile,
-                Allocator *allocator) noexcept;
+            Profile(aws_profile_collection *collection, const aws_profile *profile) noexcept;
 
-            std::shared_ptr<aws_profile_collection> m_collection;
+            aws_profile_collection *m_collection;
             const aws_profile *m_profile;
-            Allocator *m_allocator;
         };
 
+        /**
+         * Parsed AWS config and credentials files.
+         */
         class AWS_CRT_CPP_API ProfileCollection final
         {
           public:
+            ProfileCollection(const ProfileCollection &) = delete;
+            ProfileCollection &operator=(const ProfileCollection &) = delete;
+            ~ProfileCollection() noexcept = default;
+
+            /**
+             * Parses one file. Does not merge, so do not pass the result to a credentials provider.
+             *
+             * @return the collection, or nullptr if the file cannot be read or parsed.
+             */
             static std::shared_ptr<ProfileCollection> CreateFromFile(
                 ByteCursor filePath,
                 ProfileSourceType source,
                 Allocator *allocator = ApiAllocator()) noexcept;
 
+            /**
+             * Parses the config and credentials files and merges them. Credentials file values win.
+             *
+             * @return the merged collection, or nullptr on failure.
+             */
             static std::shared_ptr<ProfileCollection> CreateFromFiles(
                 const ProfileCollectionConfig &config = ProfileCollectionConfig(),
                 Allocator *allocator = ApiAllocator()) noexcept;
 
+            /**
+             * Parses file contents held in memory.
+             *
+             * @return the collection, or nullptr if the contents cannot be parsed.
+             */
             static std::shared_ptr<ProfileCollection> CreateFromBuffer(
                 ByteCursor contents,
                 ProfileSourceType source,
                 Allocator *allocator = ApiAllocator()) noexcept;
 
+            /**
+             * @return the [profile name] section, or an empty Optional if it does not exist.
+             */
             Optional<Profile> GetProfile(ByteCursor name) const noexcept;
+
+            /**
+             * @return the section of this type and name, or an empty Optional if it does not exist.
+             */
             Optional<Profile> GetSection(ProfileSectionType type, ByteCursor name) const noexcept;
 
+            /**
+             * @return overrideName if set, otherwise AWS_PROFILE, otherwise "default".
+             */
             static String ResolveProfileName(
                 ByteCursor overrideName = ByteCursor{0, nullptr},
                 Allocator *allocator = ApiAllocator()) noexcept;
 
-            explicit operator bool() const noexcept { return m_collection != nullptr; }
-
             /// @private
-            ProfileCollection(aws_profile_collection *collection, Allocator *allocator) noexcept;
+            /// Takes ownership of an already-created handle.
+            explicit ProfileCollection(aws_profile_collection *collection) noexcept;
 
             /// @private
             aws_profile_collection *GetUnderlyingHandle() const noexcept { return m_collection.get(); }
 
           private:
-            std::shared_ptr<aws_profile_collection> m_collection;
-            Allocator *m_allocator;
+            ScopedResource<aws_profile_collection> m_collection;
         };
     } // namespace Crt
 } // namespace Aws
