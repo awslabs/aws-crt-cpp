@@ -67,49 +67,9 @@ namespace Aws
         }
 
         Profile::Profile(aws_profile_collection *collection, const aws_profile *profile) noexcept
-            : m_collection(aws_profile_collection_acquire(collection)), m_profile(profile)
+            : m_collection(aws_profile_collection_acquire(collection), aws_profile_collection_release),
+              m_profile(profile)
         {
-        }
-
-        Profile::Profile(const Profile &other) noexcept
-            : m_collection(aws_profile_collection_acquire(other.m_collection)), m_profile(other.m_profile)
-        {
-        }
-
-        Profile::Profile(Profile &&other) noexcept : m_collection(other.m_collection), m_profile(other.m_profile)
-        {
-            other.m_collection = nullptr;
-            other.m_profile = nullptr;
-        }
-
-        Profile &Profile::operator=(const Profile &other) noexcept
-        {
-            if (this != &other)
-            {
-                aws_profile_collection_acquire(other.m_collection);
-                aws_profile_collection_release(m_collection);
-                m_collection = other.m_collection;
-                m_profile = other.m_profile;
-            }
-            return *this;
-        }
-
-        Profile &Profile::operator=(Profile &&other) noexcept
-        {
-            if (this != &other)
-            {
-                aws_profile_collection_release(m_collection);
-                m_collection = other.m_collection;
-                m_profile = other.m_profile;
-                other.m_collection = nullptr;
-                other.m_profile = nullptr;
-            }
-            return *this;
-        }
-
-        Profile::~Profile() noexcept
-        {
-            aws_profile_collection_release(m_collection);
         }
 
         bool Profile::HasProperty(ByteCursor name) const noexcept

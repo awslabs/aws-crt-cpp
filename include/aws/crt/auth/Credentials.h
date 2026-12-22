@@ -229,11 +229,9 @@ namespace Aws
                 std::shared_ptr<Io::RetryStrategy> RetryStrategy;
 
                 /**
-                 * (Optional) Already parsed profiles to resolve credentials from, instead of reading the files.
-                 *
-                 * This must be a merged collection of the config and credentials files, such as one from
-                 * ProfileCollection::CreateFromFiles. When set, ConfigFileNameOverride and CredentialsFileNameOverride
-                 * are ignored.
+                 * (Optional) Merged profiles from ProfileCollection::CreateFromFiles,
+                 * used instead of reading the files.
+                 * When set, ConfigFileNameOverride and CredentialsFileNameOverride are ignored.
                  */
                 std::shared_ptr<Aws::Crt::ProfileCollection> ProfileCollection;
             };

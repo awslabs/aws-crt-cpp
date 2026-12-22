@@ -61,12 +61,6 @@ namespace Aws
         class AWS_CRT_CPP_API Profile final
         {
           public:
-            Profile(const Profile &other) noexcept;
-            Profile(Profile &&other) noexcept;
-            Profile &operator=(const Profile &other) noexcept;
-            Profile &operator=(Profile &&other) noexcept;
-            ~Profile() noexcept;
-
             /**
              * @return true if the section has a property with this name.
              */
@@ -88,7 +82,7 @@ namespace Aws
 
             Profile(aws_profile_collection *collection, const aws_profile *profile) noexcept;
 
-            aws_profile_collection *m_collection;
+            ScopedResource<aws_profile_collection> m_collection;
             const aws_profile *m_profile;
         };
 
@@ -98,10 +92,6 @@ namespace Aws
         class AWS_CRT_CPP_API ProfileCollection final
         {
           public:
-            ProfileCollection(const ProfileCollection &) = delete;
-            ProfileCollection &operator=(const ProfileCollection &) = delete;
-            ~ProfileCollection() noexcept = default;
-
             /**
              * Parses one file. Does not merge, so do not pass the result to a credentials provider.
              *
