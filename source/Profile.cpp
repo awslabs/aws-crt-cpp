@@ -72,6 +72,11 @@ namespace Aws
         {
         }
 
+        String Profile::GetName() const
+        {
+            return CopyString(aws_profile_get_name(m_profile), ApiAllocator());
+        }
+
         bool Profile::HasProperty(ByteCursor name) const noexcept
         {
             return FindProperty(m_profile, name, ApiAllocator()) != nullptr;
@@ -110,6 +115,43 @@ namespace Aws
             }
 
             return CopyString(value, ApiAllocator());
+        }
+
+        Map<String, String> Profile::GetProperties() const
+        {
+            Map<String, String> properties;
+            aws_profile_foreach_property(
+                m_profile,
+                [](const aws_profile_property *property, void *userData)
+                {
+                    static_cast<Map<String, String> *>(userData)->emplace(
+                        CopyString(aws_profile_property_get_name(property), ApiAllocator()),
+                        CopyString(aws_profile_property_get_value(property), ApiAllocator()));
+                    return AWS_OP_SUCCESS;
+                },
+                &properties);
+            return properties;
+        }
+
+        Map<String, String> Profile::GetSubProperties(ByteCursor propertyName) const
+        {
+            Map<String, String> subProperties;
+            const aws_profile_property *property = FindProperty(m_profile, propertyName, ApiAllocator());
+            if (!property)
+            {
+                return subProperties;
+            }
+
+            aws_profile_property_foreach_sub_property(
+                property,
+                [](const aws_string *name, const aws_string *value, void *userData)
+                {
+                    static_cast<Map<String, String> *>(userData)->emplace(
+                        CopyString(name, ApiAllocator()), CopyString(value, ApiAllocator()));
+                    return AWS_OP_SUCCESS;
+                },
+                &subProperties);
+            return subProperties;
         }
 
         ProfileCollection::ProfileCollection(aws_profile_collection *collection) noexcept
@@ -172,6 +214,18 @@ namespace Aws
             return collection ? MakeShared<ProfileCollection>(allocator, collection) : nullptr;
         }
 
+        std::shared_ptr<ProfileCollection> ProfileCollection::CreateFromMerge(
+            const std::shared_ptr<ProfileCollection> &config,
+            const std::shared_ptr<ProfileCollection> &credentials,
+            Allocator *allocator) noexcept
+        {
+            aws_profile_collection *merged = aws_profile_collection_new_from_merge(
+                allocator,
+                config ? config->GetUnderlyingHandle() : nullptr,
+                credentials ? credentials->GetUnderlyingHandle() : nullptr);
+            return merged ? MakeShared<ProfileCollection>(allocator, merged) : nullptr;
+        }
+
         Optional<Profile> ProfileCollection::GetProfile(ByteCursor name) const noexcept
         {
             return GetSection(ProfileSectionType::Profile, name);
@@ -194,6 +248,29 @@ namespace Aws
             }
 
             return Profile(m_collection.get(), section);
+        }
+
+        Vector<Profile> ProfileCollection::GetSections(ProfileSectionType type) const
+        {
+            struct SectionsContext
+            {
+                aws_profile_collection *collection;
+                Vector<Profile> *sections;
+            };
+
+            Vector<Profile> sections;
+            SectionsContext context{m_collection.get(), &sections};
+            aws_profile_collection_foreach_section(
+                m_collection.get(),
+                ToProfileSectionType(type),
+                [](const aws_profile *section, void *userData)
+                {
+                    auto *context = static_cast<SectionsContext *>(userData);
+                    context->sections->push_back(Profile(context->collection, section));
+                    return AWS_OP_SUCCESS;
+                },
+                &context);
+            return sections;
         }
 
         String ProfileCollection::ResolveProfileName(ByteCursor overrideName, Allocator *allocator) noexcept

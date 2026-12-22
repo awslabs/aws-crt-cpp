@@ -238,3 +238,141 @@ static int s_ProfileCollectionMergesFiles(struct aws_allocator *allocator, void 
 }
 
 AWS_TEST_CASE(ProfileCollectionMergesFiles, s_ProfileCollectionMergesFiles)
+
+static int s_ProfileCollectionListsSections(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    const char *contents = "[default]\n"
+                           "region = us-west-2\n"
+                           "[profile development]\n"
+                           "region = us-east-1\n"
+                           "[sso-session company]\n"
+                           "sso_region = us-east-1\n"
+                           "[services local]\n"
+                           "s3 =\n"
+                           "  endpoint_url = http://localhost:9000\n";
+
+    auto profiles =
+        ProfileCollection::CreateFromBuffer(ByteCursorFromCString(contents), ProfileSourceType::Config, allocator);
+    ASSERT_TRUE(profiles);
+
+    auto sections = profiles->GetSections(ProfileSectionType::Profile);
+    ASSERT_UINT_EQUALS(2, sections.size());
+    Map<String, String> regions;
+    for (const auto &section : sections)
+    {
+        regions[section.GetName()] = *section.GetProperty(ByteCursorFromCString("region"));
+    }
+    ASSERT_TRUE(regions["default"] == "us-west-2");
+    ASSERT_TRUE(regions["development"] == "us-east-1");
+
+    auto ssoSessions = profiles->GetSections(ProfileSectionType::SsoSession);
+    ASSERT_UINT_EQUALS(1, ssoSessions.size());
+    ASSERT_TRUE(ssoSessions[0].GetName() == "company");
+
+    auto services = profiles->GetSections(ProfileSectionType::Services);
+    ASSERT_UINT_EQUALS(1, services.size());
+    ASSERT_TRUE(services[0].GetName() == "local");
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionListsSections, s_ProfileCollectionListsSections)
+
+static int s_ProfileReadsAllProperties(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    const char *contents = "[default]\n"
+                           "region = us-west-2\n"
+                           "output = json\n"
+                           "s3 =\n"
+                           "  max_concurrent_requests = 10\n";
+
+    auto profiles =
+        ProfileCollection::CreateFromBuffer(ByteCursorFromCString(contents), ProfileSourceType::Config, allocator);
+    ASSERT_TRUE(profiles);
+    auto profile = profiles->GetProfile(ByteCursorFromCString("default"));
+    ASSERT_TRUE(profile);
+    ASSERT_TRUE(profile->GetName() == "default");
+
+    auto properties = profile->GetProperties();
+    ASSERT_UINT_EQUALS(3, properties.size());
+    ASSERT_TRUE(properties["region"] == "us-west-2");
+    ASSERT_TRUE(properties["output"] == "json");
+    ASSERT_TRUE(properties["s3"] == *profile->GetProperty(ByteCursorFromCString("s3")));
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileReadsAllProperties, s_ProfileReadsAllProperties)
+
+static int s_ProfileReadsAllSubProperties(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    const char *contents = "[services local]\n"
+                           "s3 =\n"
+                           "  endpoint_url = http://localhost:9000\n"
+                           "  max_attempts = 3\n"
+                           "region = us-west-2\n";
+
+    auto profiles =
+        ProfileCollection::CreateFromBuffer(ByteCursorFromCString(contents), ProfileSourceType::Config, allocator);
+    ASSERT_TRUE(profiles);
+    auto services = profiles->GetSection(ProfileSectionType::Services, ByteCursorFromCString("local"));
+    ASSERT_TRUE(services);
+
+    auto subProperties = services->GetSubProperties(ByteCursorFromCString("s3"));
+    ASSERT_UINT_EQUALS(2, subProperties.size());
+    ASSERT_TRUE(subProperties["endpoint_url"] == "http://localhost:9000");
+    ASSERT_TRUE(subProperties["max_attempts"] == "3");
+
+    ASSERT_TRUE(services->GetSubProperties(ByteCursorFromCString("region")).empty());
+    ASSERT_TRUE(services->GetSubProperties(ByteCursorFromCString("missing")).empty());
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileReadsAllSubProperties, s_ProfileReadsAllSubProperties)
+
+static int s_ProfileCollectionMergesCollections(struct aws_allocator *allocator, void *)
+{
+    ApiHandle apiHandle(allocator);
+    const char *configContents = "[default]\n"
+                                 "region = us-west-2\n"
+                                 "aws_access_key_id = config-key\n"
+                                 "[profile config-only]\n"
+                                 "region = us-east-1\n";
+    const char *credentialsContents = "[default]\n"
+                                      "aws_access_key_id = credentials-key\n"
+                                      "[credentials-only]\n"
+                                      "aws_access_key_id = other-key\n";
+
+    auto config = ProfileCollection::CreateFromBuffer(
+        ByteCursorFromCString(configContents), ProfileSourceType::Config, allocator);
+    auto credentials = ProfileCollection::CreateFromBuffer(
+        ByteCursorFromCString(credentialsContents), ProfileSourceType::Credentials, allocator);
+    ASSERT_TRUE(config);
+    ASSERT_TRUE(credentials);
+
+    auto merged = ProfileCollection::CreateFromMerge(config, credentials, allocator);
+    ASSERT_TRUE(merged);
+    ASSERT_UINT_EQUALS(3, merged->GetSections(ProfileSectionType::Profile).size());
+
+    auto profile = merged->GetProfile(ByteCursorFromCString("default"));
+    ASSERT_TRUE(profile);
+    ASSERT_TRUE(*profile->GetProperty(ByteCursorFromCString("aws_access_key_id")) == "credentials-key");
+    ASSERT_TRUE(*profile->GetProperty(ByteCursorFromCString("region")) == "us-west-2");
+    ASSERT_TRUE(merged->GetProfile(ByteCursorFromCString("config-only")));
+    ASSERT_TRUE(merged->GetProfile(ByteCursorFromCString("credentials-only")));
+
+    auto configOnly = ProfileCollection::CreateFromMerge(config, nullptr, allocator);
+    ASSERT_TRUE(configOnly);
+    ASSERT_UINT_EQUALS(2, configOnly->GetSections(ProfileSectionType::Profile).size());
+    auto configProfile = configOnly->GetProfile(ByteCursorFromCString("default"));
+    ASSERT_TRUE(configProfile);
+    ASSERT_TRUE(*configProfile->GetProperty(ByteCursorFromCString("aws_access_key_id")) == "config-key");
+
+    return AWS_OP_SUCCESS;
+}
+
+AWS_TEST_CASE(ProfileCollectionMergesCollections, s_ProfileCollectionMergesCollections)

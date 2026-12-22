@@ -62,6 +62,11 @@ namespace Aws
         {
           public:
             /**
+             * @return the section name, such as "default" for [default] or [profile default].
+             */
+            String GetName() const;
+
+            /**
              * @return true if the section has a property with this name.
              */
             bool HasProperty(ByteCursor name) const noexcept;
@@ -76,6 +81,16 @@ namespace Aws
              * Optional if either name is not set.
              */
             Optional<String> GetSubProperty(ByteCursor propertyName, ByteCursor subPropertyName) const noexcept;
+
+            /**
+             * @return every property name and value, with the same values as GetProperty.
+             */
+            Map<String, String> GetProperties() const;
+
+            /**
+             * @return every sub property name and value of the property, or an empty map if it has none.
+             */
+            Map<String, String> GetSubProperties(ByteCursor propertyName) const;
 
           private:
             friend class ProfileCollection;
@@ -122,6 +137,17 @@ namespace Aws
                 Allocator *allocator = ApiAllocator()) noexcept;
 
             /**
+             * Merges two parsed collections without reading the files again. Credentials values win.
+             * Either one can be null, for example when the credentials file does not exist.
+             *
+             * @return the merged collection, or nullptr on failure.
+             */
+            static std::shared_ptr<ProfileCollection> CreateFromMerge(
+                const std::shared_ptr<ProfileCollection> &config,
+                const std::shared_ptr<ProfileCollection> &credentials,
+                Allocator *allocator = ApiAllocator()) noexcept;
+
+            /**
              * @return the [profile name] section, or an empty Optional if it does not exist.
              */
             Optional<Profile> GetProfile(ByteCursor name) const noexcept;
@@ -130,6 +156,11 @@ namespace Aws
              * @return the section of this type and name, or an empty Optional if it does not exist.
              */
             Optional<Profile> GetSection(ProfileSectionType type, ByteCursor name) const noexcept;
+
+            /**
+             * @return every section of this type, in no particular order.
+             */
+            Vector<Profile> GetSections(ProfileSectionType type) const;
 
             /**
              * @return overrideName if set, otherwise AWS_PROFILE, otherwise "default".
